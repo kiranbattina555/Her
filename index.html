@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChronoPulse — Live Time & Milestone Tracker</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono for tabular numbers -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Canvas Confetti for celebratory bursts -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --bg-1: #090514;
+            --bg-2: #160a2c;
+            --blob-1: #ec4899;
+            --blob-2: #8b5cf6;
+            --blob-3: #06b6d4;
+            --blob-4: #f59e0b;
+            --accent-primary: #f43f5e;
+            --accent-secondary: #38bdf8;
+        }
+
+        /* Theme Variations */
+        [data-theme="sunset"] {
+            --bg-1: #18080c;
+            --bg-2: #2b0d16;
+            --blob-1: #f97316;
+            --blob-2: #e11d48;
+            --blob-3: #eab308;
+            --blob-4: #c026d3;
+            --accent-primary: #fb923c;
+            --accent-secondary: #f43f5e;
+        }
+
+        [data-theme="tropical"] {
+            --bg-1: #031517;
+            --bg-2: #062629;
+            --blob-1: #10b981;
+            --blob-2: #06b6d4;
+            --blob-3: #84cc16;
+            --blob-4: #3b82f6;
+            --accent-primary: #10b981;
+            --accent-secondary: #22d3ee;
+        }
+
+        [data-theme="cosmic"] {
+            --bg-1: #0c0a09;
+            --bg-2: #1c1917;
+            --blob-1: #f59e0b;
+            --blob-2: #d97706;
+            --blob-3: #6366f1;
+            --blob-4: #ec4899;
+            --accent-primary: #fbbf24;
+            --accent-secondary: #818cf8;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-1);
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background-color 0.7s ease;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Animated Aurora Mesh Background */
+        .aurora-bg {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 0%, var(--bg-2), var(--bg-1) 80%);
+            transition: background 0.7s ease;
+        }
+
+        .aurora-blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(95px);
+            opacity: 0.45;
+            animation: floatBlob 18s infinite alternate ease-in-out;
+            transition: background-color 0.8s ease;
+        }
+
+        .blob-1 {
+            width: 45vw;
+            height: 45vw;
+            max-width: 600px;
+            max-height: 600px;
+            background: var(--blob-1);
+            top: -10%;
+            left: -10%;
+            animation-delay: 0s;
+        }
+
+        .blob-2 {
+            width: 40vw;
+            height: 40vw;
+            max-width: 550px;
+            max-height: 550px;
+            background: var(--blob-2);
+            top: 20%;
+            right: -10%;
+            animation-delay: -5s;
+        }
+
+        .blob-3 {
+            width: 42vw;
+            height: 42vw;
+            max-width: 580px;
+            max-height: 580px;
+            background: var(--blob-3);
+            bottom: -15%;
+            left: 15%;
+            animation-delay: -10s;
+        }
+
+        .blob-4 {
+            width: 30vw;
+            height: 30vw;
+            max-width: 400px;
+            max-height: 400px;
+            background: var(--blob-4);
+            bottom: 10%;
+            right: 20%;
+            animation-delay: -14s;
+        }
+
+        @keyframes floatBlob {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+            50% { transform: translate(6%, 8%) scale(1.08) rotate(15deg); }
+            100% { transform: translate(-5%, -4%) scale(0.95) rotate(-10deg); }
+        }
+
+        /* Subtle Noise Overlay for texture */
+        .noise-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            opacity: 0.035;
+            pointer-events: none;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Glassmorphic Card Styles */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.055);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+        }
+
+        .unit-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+        }
+
+        .unit-card:hover {
+            transform: translateY(-6px) scale(1.02);
+            border-color: rgba(255, 255, 255, 0.35);
+        }
+
+        /* Individual Glows for Time Units */
+        .glow-years:hover { box-shadow: 0 15px 35px -5px rgba(236, 72, 153, 0.45); }
+        .glow-months:hover { box-shadow: 0 15px 35px -5px rgba(168, 85, 247, 0.45); }
+        .glow-weeks:hover { box-shadow: 0 15px 35px -5px rgba(99, 102, 241, 0.45); }
+        .glow-days:hover { box-shadow: 0 15px 35px -5px rgba(6, 182, 212, 0.45); }
+        .glow-hours:hover { box-shadow: 0 15px 35px -5px rgba(16, 185, 129, 0.45); }
+        .glow-minutes:hover { box-shadow: 0 15px 35px -5px rgba(245, 158, 11, 0.45); }
+        .glow-seconds {
+            animation: pulseSeconds 1s infinite cubic-bezier(0.4, 0, 0.6, 1);
+            border-color: rgba(244, 63, 94, 0.4);
+        }
+
+        @keyframes pulseSeconds {
+            0%, 100% { box-shadow: 0 0 25px rgba(244, 63, 94, 0.25); }
+            50% { box-shadow: 0 0 40px rgba(244, 63, 94, 0.55); }
+        }
+
+        /* Digit Pop Animation */
+        @keyframes digitPop {
+            0% { transform: scale(1.12); filter: brightness(1.3); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+
+        .digit-changed {
+            animation: digitPop 0.28s ease-out;
+        }
+
+        /* Fluid Responsive Typography */
+        .hero-number {
+            font-size: clamp(2rem, 4.2vw, 3.5rem);
+            line-height: 1.05;
+        }
+
+        .secondary-number {
+            font-size: clamp(1.15rem, 2vw, 1.55rem);
+            line-height: 1.2;
+        }
+
+        /* Live Beacon Dot */
+        .live-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #10b981;
+            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+            animation: pulseDot 1.5s infinite;
+        }
+
+        @keyframes pulseDot {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+    </style>
+</head>
+<body data-theme="aurora" class="antialiased selection:bg-pink-500 selection:text-white">
+
+    <!-- Animated Multi-Hue Background -->
+    <div class="aurora-bg">
+        <div class="aurora-blob blob-1"></div>
+        <div class="aurora-blob blob-2"></div>
+        <div class="aurora-blob blob-3"></div>
+        <div class="aurora-blob blob-4"></div>
+    </div>
+    <div class="noise-overlay"></div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col gap-6 sm:gap-8">
+
+        <!-- Top Navigation / Header Bar -->
+        <header class="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-pink-500 via-purple-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-pink-500/30">
+                    <i data-lucide="hourglass" class="w-6 h-6 text-white animate-pulse"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white via-pink-100 to-cyan-200">
+                        Days of Us!
+                    </h1>
+                    <p class="text-xs sm:text-sm text-white/65 font-medium">Milestone Counter - Designed & Developed by Kiran Kumar Battina</p>
+                </div>
+            </div>
+
+            <!-- Theme Mood Switcher & Live Clock -->
+            <div class="flex flex-wrap items-center justify-center gap-3">
+                <!-- Live System Time Pill -->
+                <div class="glass-panel px-3.5 py-2 rounded-full flex items-center gap-2.5 text-xs sm:text-sm font-medium text-white/90">
+                    <span class="live-dot"></span>
+                    <span class="text-white/60 hidden md:inline">Now:</span>
+                    <span id="live-now-clock" class="font-mono-num font-semibold tracking-tight">Loading...</span>
+                </div>
+
+                <!-- Color Palette Selector -->
+                <div class="glass-panel p-1.5 rounded-full flex items-center gap-1.5" role="group" aria-label="Color Themes">
+                    <button onclick="setTheme('aurora')" title="Aurora Neon" class="theme-btn w-7 h-7 rounded-full bg-gradient-to-tr from-pink-500 to-cyan-400 ring-2 ring-white transition-transform hover:scale-110" data-theme-target="aurora"></button>
+                    <button onclick="setTheme('sunset')" title="Sunset Fiesta" class="theme-btn w-7 h-7 rounded-full bg-gradient-to-tr from-orange-500 to-rose-600 opacity-75 hover:opacity-100 transition-transform hover:scale-110" data-theme-target="sunset"></button>
+                    <button onclick="setTheme('tropical')" title="Cyber Tropical" class="theme-btn w-7 h-7 rounded-full bg-gradient-to-tr from-emerald-400 to-cyan-500 opacity-75 hover:opacity-100 transition-transform hover:scale-110" data-theme-target="tropical"></button>
+                    <button onclick="setTheme('cosmic')" title="Cosmic Gold" class="theme-btn w-7 h-7 rounded-full bg-gradient-to-tr from-amber-400 to-indigo-500 opacity-75 hover:opacity-100 transition-transform hover:scale-110" data-theme-target="cosmic"></button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Hardcoded Milestone Showcase & Quick Actions Banner -->
+        <section class="glass-panel rounded-3xl p-5 sm:p-7 transition-all relative overflow-hidden">
+            <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pink-500 via-purple-500 to-cyan-400"></div>
+            <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+                <!-- Milestone Title & Hardcoded Timestamp Display -->
+                <div class="text-center lg:text-left flex-1">
+                    <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2.5 mb-2.5">
+                        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm" id="direction-badge">
+                            <span class="w-2 h-2 rounded-full bg-current animate-ping"></span>
+                            <span id="direction-text">TIME ELAPSED TILL NOW</span>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/10 text-cyan-200 border border-white/15">
+                            <i data-lucide="lock" class="w-3 h-3 text-cyan-400"></i>
+                            <span>Configured Milestone</span>
+                        </span>
+                    </div>
+
+                    <h2 id="display-event-title" class="text-2xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight text-white drop-shadow-sm leading-tight">
+                        Our Special Milestone
+                    </h2>
+
+                    <div class="mt-2.5 inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/5 border border-white/10 text-xs sm:text-sm text-white/80 font-medium">
+                        <i data-lucide="calendar-heart" class="w-4 h-4 text-pink-400 shrink-0"></i>
+                        <span id="display-target-formatted">Loading configured timestamp...</span>
+                    </div>
+                </div>
+
+                <!-- Right Side: Annual Cycle Ring + Celebrate & Share Buttons -->
+                <div class="flex flex-col sm:flex-row items-center gap-4 w-full lg:w-auto justify-center">
+                    <!-- Next Anniversary / Milestone Progress Ring Pill -->
+                    <div class="rounded-2xl bg-white/5 border border-white/10 px-4 py-3 flex items-center gap-3.5 min-w-[240px]">
+                        <div class="relative w-12 h-12 flex items-center justify-center shrink-0">
+                            <svg class="w-12 h-12 -rotate-90" viewBox="0 0 36 36">
+                                <path class="text-white/15" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                                <path id="year-progress-arc" class="text-pink-400 transition-all duration-500" stroke-dasharray="50, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            </svg>
+                            <span id="year-progress-pct" class="absolute text-[11px] font-mono-num font-bold text-white">0%</span>
+                        </div>
+                        <div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-white/60" id="progress-label">Yearly Cycle Progress</div>
+                            <div class="text-xs sm:text-sm font-bold text-white" id="progress-subtext">Counting towards next year mark</div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Action Buttons -->
+                    <div class="flex items-center gap-2.5 w-full sm:w-auto justify-center">
+                        <button
+                            id="celebrate-btn"
+                            onclick="triggerCelebration()"
+                            class="flex-1 sm:flex-initial py-3.5 px-5 rounded-2xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 hover:from-pink-400 hover:to-indigo-400 text-white font-bold shadow-lg shadow-purple-500/30 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <i data-lucide="party-popper" class="w-4 h-4"></i>
+                            <span>Celebrate</span>
+                        </button>
+                        <button
+                            id="share-btn"
+                            onclick="copySummaryToClipboard()"
+                            title="Copy live time summary"
+                            class="py-3.5 px-4 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                            <span>Copy</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PRIMARY BREAKDOWN GRID: Years, Months, Weeks, Days, Hours, Minutes, Seconds -->
+        <section aria-label="Exact Calendar Breakdown">
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3.5 sm:gap-4">
+
+                <!-- YEARS -->
+                <div class="unit-card glow-years rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden group">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-pink-500 to-rose-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-pink-300 mb-2">Years</span>
+                    <div id="val-years" class="hero-number font-mono-num font-extrabold text-white my-1">0</div>
+                    <span class="text-[11px] text-white/50 font-medium">Calendar Years</span>
+                </div>
+
+                <!-- MONTHS -->
+                <div class="unit-card glow-months rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-500 to-fuchsia-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-purple-300 mb-2">Months</span>
+                    <div id="val-months" class="hero-number font-mono-num font-extrabold text-white my-1">0</div>
+                    <span class="text-[11px] text-white/50 font-medium">Remaining Months</span>
+                </div>
+
+                <!-- WEEKS -->
+                <div class="unit-card glow-weeks rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-blue-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-indigo-300 mb-2">Weeks</span>
+                    <div id="val-weeks" class="hero-number font-mono-num font-extrabold text-white my-1">0</div>
+                    <span class="text-[11px] text-white/50 font-medium">Remaining Weeks</span>
+                </div>
+
+                <!-- DAYS -->
+                <div class="unit-card glow-days rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 to-sky-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-cyan-300 mb-2">Days</span>
+                    <div id="val-days" class="hero-number font-mono-num font-extrabold text-white my-1">0</div>
+                    <span class="text-[11px] text-white/50 font-medium">Remaining Days</span>
+                </div>
+
+                <!-- HOURS -->
+                <div class="unit-card glow-hours rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-emerald-300 mb-2">Hours</span>
+                    <div id="val-hours" class="hero-number font-mono-num font-extrabold text-white my-1">00</div>
+                    <span class="text-[11px] text-white/50 font-medium">Hours (0–23)</span>
+                </div>
+
+                <!-- MINUTES -->
+                <div class="unit-card glow-minutes rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-amber-300 mb-2">Minutes</span>
+                    <div id="val-minutes" class="hero-number font-mono-num font-extrabold text-white my-1">00</div>
+                    <span class="text-[11px] text-white/50 font-medium">Minutes (0–59)</span>
+                </div>
+
+                <!-- SECONDS (Live Pulse) -->
+                <div class="unit-card glow-seconds col-span-2 sm:col-span-1 rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-between text-center relative overflow-hidden bg-gradient-to-b from-rose-500/20 to-transparent">
+                    <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-rose-500 via-pink-500 to-amber-400"></div>
+                    <span class="text-xs font-extrabold uppercase tracking-widest text-rose-300 mb-2 flex items-center gap-1">
+                        Seconds
+                    </span>
+                    <div id="val-seconds" class="hero-number font-mono-num font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-white to-rose-200 my-1">00</div>
+                    <span class="text-[11px] text-rose-200/80 font-semibold" id="val-ms">.000s live</span>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- TOTAL CUMULATIVE EQUIVALENTS PANEL -->
+        <section class="glass-panel rounded-3xl p-5 sm:p-7">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+                <div>
+                    <h3 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2">
+                        <i data-lucide="layers" class="w-5 h-5 text-cyan-400"></i>
+                        Total Cumulative Equivalents
+                    </h3>
+                    <p class="text-xs sm:text-sm text-white/60">The entire duration expressed purely in each individual unit till now</p>
+                </div>
+                <span class="text-xs font-mono-num px-3 py-1 rounded-full bg-white/10 text-white/80 self-start sm:self-auto">
+                    100% Real-Time Sync
+                </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <!-- Total Weeks -->
+                <div class="rounded-2xl bg-white/5 border border-white/10 p-4 hover:bg-white/10 transition-colors">
+                    <div class="flex items-center justify-between text-indigo-300 mb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider">Total Weeks</span>
+                        <i data-lucide="calendar-range" class="w-4 h-4 opacity-75"></i>
+                    </div>
+                    <div id="total-weeks" class="secondary-number font-mono-num font-extrabold text-white truncate">0.00</div>
+                    <div class="text-[11px] text-white/45 mt-1">7-day cycles</div>
+                </div>
+
+                <!-- Total Days -->
+                <div class="rounded-2xl bg-white/5 border border-white/10 p-4 hover:bg-white/10 transition-colors">
+                    <div class="flex items-center justify-between text-cyan-300 mb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider">Total Days</span>
+                        <i data-lucide="sun" class="w-4 h-4 opacity-75"></i>
+                    </div>
+                    <div id="total-days" class="secondary-number font-mono-num font-extrabold text-white truncate">0</div>
+                    <div class="text-[11px] text-white/45 mt-1">24-hour days</div>
+                </div>
+
+                <!-- Total Hours -->
+                <div class="rounded-2xl bg-white/5 border border-white/10 p-4 hover:bg-white/10 transition-colors">
+                    <div class="flex items-center justify-between text-emerald-300 mb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider">Total Hours</span>
+                        <i data-lucide="clock" class="w-4 h-4 opacity-75"></i>
+                    </div>
+                    <div id="total-hours" class="secondary-number font-mono-num font-extrabold text-white truncate">0</div>
+                    <div class="text-[11px] text-white/45 mt-1">60-minute hours</div>
+                </div>
+
+                <!-- Total Minutes -->
+                <div class="rounded-2xl bg-white/5 border border-white/10 p-4 hover:bg-white/10 transition-colors">
+                    <div class="flex items-center justify-between text-amber-300 mb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider">Total Minutes</span>
+                        <i data-lucide="timer" class="w-4 h-4 opacity-75"></i>
+                    </div>
+                    <div id="total-minutes" class="secondary-number font-mono-num font-extrabold text-white truncate">0</div>
+                    <div class="text-[11px] text-white/45 mt-1">60-second minutes</div>
+                </div>
+
+                <!-- Total Seconds -->
+                <div class="rounded-2xl bg-gradient-to-br from-pink-500/15 to-purple-500/15 border border-pink-400/25 p-4 hover:border-pink-400/50 transition-colors sm:col-span-2 lg:col-span-1">
+                    <div class="flex items-center justify-between text-pink-300 mb-1.5">
+                        <span class="text-xs font-bold uppercase tracking-wider">Total Seconds</span>
+                        <i data-lucide="zap" class="w-4 h-4 text-pink-400"></i>
+                    </div>
+                    <div id="total-seconds" class="secondary-number font-mono-num font-extrabold text-pink-100 truncate">0</div>
+                    <div class="text-[11px] text-pink-200/60 mt-1">Heartbeats of time</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Toast Notification Container (Replaces alert()) -->
+        <div id="toast-notification" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
+            <div class="glass-panel bg-slate-900/90 border border-white/20 px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-3">
+                <div class="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <p id="toast-title" class="text-sm font-bold text-white">Copied to Clipboard!</p>
+                    <p id="toast-message" class="text-xs text-white/70">Your live time summary is ready to share.</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // =========================================================================
+        // 🔧 HARDCODED MILESTONE CONFIGURATION (EDIT THESE VALUES DIRECTLY)
+        // =========================================================================
+        // Format: "YYYY-MM-DDTHH:MM:SS" (24-hour local time)
+        const TARGET_DATE_STRING = "2022-10-03T15:30:00";
+
+        // Display title shown in the milestone header & share summary
+        const MILESTONE_TITLE = "Our Special Milestone";
+
+        // Default visual theme: "aurora" | "sunset" | "tropical" | "cosmic"
+        const DEFAULT_THEME = "aurora";
+        // =========================================================================
+
+        // Initialize Lucide Icons
+        lucide.createIcons();
+
+        // State Management
+        const STORAGE_KEY_THEME = 'chronopulse_theme';
+        const targetDate = new Date(TARGET_DATE_STRING);
+        const eventTitle = MILESTONE_TITLE;
+        let previousValues = {};
+
+        // DOM Elements
+        const displayTitle = document.getElementById('display-event-title');
+        const displayFormattedDate = document.getElementById('display-target-formatted');
+        const directionBadge = document.getElementById('direction-badge');
+        const directionText = document.getElementById('direction-text');
+        const liveNowClock = document.getElementById('live-now-clock');
+
+        // Helper: Human-readable date string
+        function formatReadableDate(date) {
+            if (isNaN(date.getTime())) return 'Invalid Date Configured';
+            return date.toLocaleString(undefined, {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        }
+
+        // Initialize App State using Hardcoded Configuration
+        function initApp() {
+            // Load saved theme or fall back to hardcoded DEFAULT_THEME
+            const savedTheme = localStorage.getItem(STORAGE_KEY_THEME) || DEFAULT_THEME;
+            setTheme(savedTheme, false);
+
+            updateHeaderDisplay();
+
+            // Start 50ms precision loop
+            updateClockTick();
+            setInterval(updateClockTick, 50);
+        }
+
+        function updateHeaderDisplay() {
+            displayTitle.textContent = eventTitle || 'Custom Milestone';
+            const now = new Date();
+            const isPast = targetDate <= now;
+            const prefix = isPast ? 'Since ' : 'Counting down to ';
+            displayFormattedDate.textContent = prefix + formatReadableDate(targetDate);
+        }
+
+        // Calendar-Accurate Breakdown Calculation (Years, Months, Weeks, Days, Hours, Minutes, Seconds)
+        function calculateExactBreakdown(startDate, endDate) {
+            // Ensure start <= end for clean calendar math
+            let start = new Date(Math.min(startDate.getTime(), endDate.getTime()));
+            let end = new Date(Math.max(startDate.getTime(), endDate.getTime()));
+
+            let years = end.getFullYear() - start.getFullYear();
+            let months = end.getMonth() - start.getMonth();
+            let days = end.getDate() - start.getDate();
+            let hours = end.getHours() - start.getHours();
+            let minutes = end.getMinutes() - start.getMinutes();
+            let seconds = end.getSeconds() - start.getSeconds();
+            let milliseconds = end.getMilliseconds() - start.getMilliseconds();
+
+            if (milliseconds < 0) {
+                milliseconds += 1000;
+                seconds--;
+            }
+            if (seconds < 0) {
+                seconds += 60;
+                minutes--;
+            }
+            if (minutes < 0) {
+                minutes += 60;
+                hours--;
+            }
+            if (hours < 0) {
+                hours += 24;
+                days--;
+            }
+            if (days < 0) {
+                // Days in the previous month relative to `end`
+                const prevMonthLastDay = new Date(end.getFullYear(), end.getMonth(), 0).getDate();
+                days += prevMonthLastDay;
+                months--;
+            }
+            if (months < 0) {
+                months += 12;
+                years--;
+            }
+
+            // Split remaining days into Weeks + remaining Days
+            const weeks = Math.floor(days / 7);
+            const remainingDays = days % 7;
+
+            return {
+                years,
+                months,
+                weeks,
+                days: remainingDays,
+                hours,
+                minutes,
+                seconds,
+                milliseconds
+            };
+        }
+
+        // Update element text with subtle animation when value changes
+        function setAnimatedText(id, newValue) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const strVal = String(newValue);
+            if (previousValues[id] !== strVal) {
+                el.textContent = strVal;
+                el.classList.remove('digit-changed');
+                // Trigger reflow to restart animation
+                void el.offsetWidth;
+                el.classList.add('digit-changed');
+                previousValues[id] = strVal;
+            }
+        }
+
+        // Main Real-Time Loop
+        function updateClockTick() {
+            const now = new Date();
+
+            // Update Top Live Clock
+            liveNowClock.textContent = now.toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+
+            if (!targetDate || isNaN(targetDate.getTime())) return;
+
+            const diffMs = now.getTime() - targetDate.getTime();
+            const isElapsed = diffMs >= 0;
+            const absMs = Math.abs(diffMs);
+
+            // Update Direction Status Badge
+            if (isElapsed) {
+                directionBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+                directionText.textContent = 'TIME ELAPSED TILL NOW';
+            } else {
+                directionBadge.className = 'inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm bg-amber-500/20 text-amber-300 border border-amber-400/30';
+                directionText.textContent = 'COUNTDOWN TO FUTURE EVENT';
+            }
+
+            // 1. Primary Calendar Breakdown
+            const breakdown = calculateExactBreakdown(targetDate, now);
+            const pad2 = (n) => String(n).padStart(2, '0');
+
+            setAnimatedText('val-years', breakdown.years);
+            setAnimatedText('val-months', breakdown.months);
+            setAnimatedText('val-weeks', breakdown.weeks);
+            setAnimatedText('val-days', breakdown.days);
+            setAnimatedText('val-hours', pad2(breakdown.hours));
+            setAnimatedText('val-minutes', pad2(breakdown.minutes));
+            setAnimatedText('val-seconds', pad2(breakdown.seconds));
+
+            // Smooth millisecond indicator
+            const msFormatted = String(breakdown.milliseconds).padStart(3, '0');
+            document.getElementById('val-ms').textContent = `.${msFormatted}s live`;
+
+            // 2. Total Cumulative Equivalents
+            const totalSeconds = Math.floor(absMs / 1000);
+            const totalMinutes = Math.floor(totalSeconds / 60);
+            const totalHours = Math.floor(totalMinutes / 60);
+            const totalDays = Math.floor(totalHours / 24);
+            const totalWeeks = (absMs / (1000 * 60 * 60 * 24 * 7)).toFixed(2);
+
+            document.getElementById('total-weeks').textContent = Number(totalWeeks).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            document.getElementById('total-days').textContent = totalDays.toLocaleString();
+            document.getElementById('total-hours').textContent = totalHours.toLocaleString();
+            document.getElementById('total-minutes').textContent = totalMinutes.toLocaleString();
+            document.getElementById('total-seconds').textContent = totalSeconds.toLocaleString();
+
+            // 3. Yearly Cycle Progress Ring (Progress toward next anniversary of targetDate)
+            updateYearlyCycleRing(targetDate, now, isElapsed);
+        }
+
+        function updateYearlyCycleRing(target, now, isElapsed) {
+            const currentYear = now.getFullYear();
+            let lastAnniversary = new Date(target);
+            lastAnniversary.setFullYear(currentYear);
+
+            let nextAnniversary = new Date(target);
+            if (lastAnniversary > now) {
+                nextAnniversary = new Date(lastAnniversary);
+                lastAnniversary.setFullYear(currentYear - 1);
+            } else {
+                nextAnniversary.setFullYear(currentYear + 1);
+            }
+
+            const cycleTotal = nextAnniversary.getTime() - lastAnniversary.getTime();
+            const cycleElapsed = now.getTime() - lastAnniversary.getTime();
+            const pct = Math.min(100, Math.max(0, (cycleElapsed / cycleTotal) * 100));
+
+            document.getElementById('year-progress-arc').setAttribute('stroke-dasharray', `${pct.toFixed(1)}, 100`);
+            document.getElementById('year-progress-pct').textContent = `${Math.floor(pct)}%`;
+
+            const daysToNext = Math.ceil((nextAnniversary.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+            document.getElementById('progress-label').textContent = isElapsed ? 'Next Anniversary Cycle' : 'Annual Cycle Marker';
+            document.getElementById('progress-subtext').textContent = `${daysToNext} day${daysToNext === 1 ? '' : 's'} until next annual mark`;
+        }
+
+        // Theme Switcher
+        function setTheme(themeName, save = true) {
+            document.body.setAttribute('data-theme', themeName);
+            if (save) {
+                localStorage.setItem(STORAGE_KEY_THEME, themeName);
+            }
+
+            document.querySelectorAll('.theme-btn').forEach(btn => {
+                if (btn.getAttribute('data-theme-target') === themeName) {
+                    btn.classList.add('ring-2', 'ring-white', 'opacity-100', 'scale-110');
+                    btn.classList.remove('opacity-75');
+                } else {
+                    btn.classList.remove('ring-2', 'ring-white', 'opacity-100', 'scale-110');
+                    btn.classList.add('opacity-75');
+                }
+            });
+        }
+
+        // Celebratory Confetti Effect
+        function triggerCelebration(intensity = 1) {
+            if (typeof confetti !== 'function') return;
+            confetti({
+                particleCount: Math.floor(75 * intensity),
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#ec4899', '#8b5cf6', '#06b6d4', '#f59e0b', '#10b981']
+            });
+        }
+
+        // Copy Summary to Clipboard (using safe execCommand fallback for iframes)
+        function copySummaryToClipboard() {
+            const y = document.getElementById('val-years').textContent;
+            const m = document.getElementById('val-months').textContent;
+            const w = document.getElementById('val-weeks').textContent;
+            const d = document.getElementById('val-days').textContent;
+            const h = document.getElementById('val-hours').textContent;
+            const min = document.getElementById('val-minutes').textContent;
+            const s = document.getElementById('val-seconds').textContent;
+            const totDays = document.getElementById('total-days').textContent;
+            const totHours = document.getElementById('total-hours').textContent;
+
+            const summaryText = `⏱️ ${eventTitle}\n` +
+                `📅 Target: ${formatReadableDate(targetDate)}\n` +
+                `✨ Breakdown: ${y}y ${m}m ${w}w ${d}d ${h}h ${min}m ${s}s\n` +
+                `📊 Totals: ${totDays} days | ${totHours} hours`;
+
+            const textArea = document.createElement('textarea');
+            textArea.value = summaryText;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('Summary Copied!', 'Live time breakdown copied to your clipboard.');
+                triggerCelebration(0.5);
+            } catch (err) {
+                showToast('Copy Ready', 'Select and copy your milestone stats.');
+            }
+            document.body.removeChild(textArea);
+        }
+
+        // Non-intrusive Toast Notification
+        let toastTimeout;
+        function showToast(title, message) {
+            const toast = document.getElementById('toast-notification');
+            document.getElementById('toast-title').textContent = title;
+            document.getElementById('toast-message').textContent = message;
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3200);
+        }
+
+        // Start application on load
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
